@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Norwegian 4×4 Interval Timer (Web)</title>
+<style>
+  :root {
+    --bg: #0f172a;      /* slate-900 */
+    --card: #111827;    /* gray-900 */
+    --text: #e5e7eb;    /* gray-200 */
+    --muted: #94a3b8;   /* slate-400 */
+    --accent: #22c55e;  /* green-500 */
+    --accent-2: #38bdf8;/* sky-400 */
+    --danger: #ef4444;  /* red-500 */
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    background: radial-gradient(1200px 800px at 50% -20%, #1f2937 0%, var(--bg) 55%);
+    color: var(--text); display: grid; place-items: center; padding: 20px;
+  }
+  .container {
+    width: min(900px, 95vw);
+    display: grid; gap: 16px;
+    grid-template-columns: 1fr;
+  }
+  .panel {
+    background: linear-gradient(180deg, #0b1222 0%, var(--card) 100%);
+    border: 1px solid #1f2937; border-radius: 16px; padding: 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.03);
+  }
+  .title { font-size: 20px; letter-spacing: 0.4px; color: var(--muted); margin: 0 0 12px; }
+  .timer {
+    display: grid; gap: 10px; text-align: center;
+  }
+  .segment {
+    font-size: 18px; color: var(--muted);
+  }
+  .countdown {
+    font-variant-numeric: tabular-nums; letter-spacing: 1px;
+    font-size: clamp(48px, 8vw, 96px);
+    font-weight: 700;
+    line-height: 1.1;
+    padding: 6px 0 2px;
+  }
+  .subline { color: var(--muted); font-size: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; }
+  .btn {
+    background: #0b1324; color: var(--text); border: 1px solid #334155;
+    padding: 10px 16px; border-radius: 12px; font-weight: 600; cursor: pointer;
+    transition: transform .04s ease, background .2s ease, border .2s ease, box-shadow .2s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    user-select: none;
+  }
+  .btn:hover { background: #0f1a33; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(34,197,94,.15), 0 12px 24px rgba(16,185,129,.15); }
+  .btn.warning { border-color: var(--danger); }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #0b1222; border: 1px solid #1f2937; color: var(--muted);
+    padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+  }
+  .field { display: grid; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input {
+    background: #0b1222; border: 1px solid #1f2937; color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font-size: 14px; width: 100%;
+  }
+  .list {
+    display: grid; gap: 6px; margin: 8px 0 0;
+    font-size: 14px; color: var(--muted);
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .success { color: var(--accent-2); }
+  .warn { color: var(--danger); }
+  .spacer { height: 4px;}
+  .progress {
+    height: 10px; background: #0b1222; border: 1px solid #1f2937; border-radius: 999px; overflow: hidden;
+  }
+  .progress > div {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent) 0%, #16a34a 100%);
+    transition: width .2s linear;
+  }
+  @media (min-width: 800px) {
+    .container { grid-template-columns: 2fr 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <!-- Timer Panel -->
+    <section class="panel">
+      <h2 class="title">Norwegian 4×4 Interval Timer</h2>
+      <div class="timer">
+        <div class="segment" id="segmentLabel">Ready</div>
+        <div class="countdown mono" id="countdown">00:00</div>
+        <div class="progress"><div id="progressBar"></div></div>
+        <div class="subline" id="nextLabel">Next: —</div>
+
+        <div class="row">
+          <button class="btn primary" id="startPauseBtn">Start</button>
+          <button class="btn" id="resetBtn">Reset</button>
+          <span class="badge">Beep: <input type="checkbox" id="beepToggle" checked style="margin-left:6px" /></span>
+          <span class="badge">Vibrate: <input type="checkbox" id="vibrateToggle" checked style="margin-left:6px" /></span>
+        </div>
+
+        <div class="row" style="margin-top:6px">
+          <span class="badge">Space = Start/Pause</span>
+          <span class="badge">R = Reset</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Plan Panel -->
+    <section class="panel">
+      <h3 class="title">Plan</h3>
+      <div class="grid">
+        <div class="field">
+          <label>Work minutes (each)</label>
+          <input type="number" id="workMin" value="4" min="1" />
+        </div>
+        <div class="field">
+          <label>Rest minutes (each)</label>
+          <input type="number" id="restMin" value="3" min="1" />
+        </div>
+        <div class="field">
+          <label>Intervals (work bouts)</label>
+          <input type="number" id="repeats" value="4" min="1" />
+        </div>
+        <div class="field">
+          <label>Include rest after last work?</label>
+          <input type="checkbox" id="restAfterLast" checked />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="applyBtn">Apply plan</button>
+        <span class="subline" id="planSummary"></span>
+      </div>
+      <div class="list mono" id="segmentsList"></div>
+    </section>
+  </div>
+
+<script>
+(() => {
+  // -------- Utility
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const fmt = (sec) => {
+    sec = Math.max(0, Math.floor(sec));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${pad2(m)}:${pad2(s)}`;
+  };
+
+  // -------- WebAudio beep generator (lazy)
+  let audioCtx = null;
+  function beep(pattern = [440, 660], durMs = 120) {
+    if (!document.getElementById('beepToggle').checked) return;
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch { return; }
+    }
+    const now = audioCtx.currentTime;
+    pattern.forEach((freq, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, now + i * durMs / 1000);
+      g.gain.linearRampToValueAtTime(0.2, now + i * durMs / 1000 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + (i + 1) * durMs / 1000);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(now + i * durMs / 1000);
+      o.stop(now + (i + 1) * durMs / 1000);
+    });
+    if (navigator.vibrate && document.getElementById('vibrateToggle').checked) {
+      navigator.vibrate([60, 30, 60]);
+    }
+  }
+
+  // -------- Plan & segments
+  function buildSegments({ workMin, restMin, repeats, restAfterLast }) {
+    const segs = [];
+    for (let i = 1; i <= repeats; i++) {
+      segs.push({ type: 'work', label: `Work ${i}`, duration: workMin * 60 });
+      const isLast = i === repeats;
+      if (!isLast || restAfterLast) {
+        segs.push({ type: 'rest', label: `Rest ${isLast ? repeats : i}`, duration: restMin * 60 });
+      }
+    }
+    return segs;
+  }
+
+  // -------- DOM
+  const segmentLabel = document.getElementById('segmentLabel');
+  const countdownEl   = document.getElementById('countdown');
+  const nextLabel     = document.getElementById('nextLabel');
+  const progressBar   = document.getElementById('progressBar');
+  const startPauseBtn = document.getElementById('startPauseBtn');
+  const resetBtn      = document.getElementById('resetBtn');
+  const applyBtn      = document.getElementById('applyBtn');
+  const segmentsList  = document.getElementById('segmentsList');
+  const planSummary   = document.getElementById('planSummary');
+
+  const workMinInput  = document.getElementById('workMin');
+  const restMinInput  = document.getElementById('restMin');
+  const repeatsInput  = document.getElementById('repeats');
+  const restAfterLastInput = document.getElementById('restAfterLast');
+
+  // -------- State
+  let plan = {
+    workMin: Number(workMinInput.value),
+    restMin: Number(restMinInput.value),
+    repeats: Number(repeatsInput.value),
+    restAfterLast: restAfterLastInput.checked
+  };
+  let segments = buildSegments(plan);
+
+  let running = false;
+  let segIdx = 0;
+  let segStartMs = 0;         // timestamp when current segment started
+  let elapsedPausedMs = 0;    // total paused time added to offset
+  let pausedAtMs = 0;         // when paused
+  let rafId = null;
+
+  function totalDuration() {
+    return segments.reduce((a, s) => a + s.duration, 0);
+  }
+
+  function renderSegmentsList() {
+    planSummary.textContent =
+      `Total: ${fmt(totalDuration())} • ${plan.repeats}×(${plan.workMin}:00 work + ${plan.restMin}:00 rest)` +
+      (plan.restAfterLast ? ' (rest after last: yes)' : ' (rest after last: no)');
+    segmentsList.innerHTML = segments.map((s, i) => {
+      const mins = Math.floor(s.duration / 60), secs = s.duration % 60;
+      const t = s.type === 'work' ? 'Work' : 'Rest';
+      return `<div>${i+1}. ${t} — ${pad2(mins)}:${pad2(secs)} <span class="mono" style="opacity:.6">(${s.label})</span></div>`;
+    }).join('');
+  }
+
+  function setUIReady() {
+    segmentLabel.textContent = 'Ready';
+    countdownEl.textContent = fmt(segments[0]?.duration || 0);
+    nextLabel.textContent = segments[1] ? `Next: ${segments[1].label}` : 'Next: —';
+    progressBar.style.width = '0%';
+    startPauseBtn.textContent = 'Start';
+  }
+
+  function startTimer() {
+    if (running) return;
+    // ensure audio can play (gesture already happened by clicking this)
+    beep([660, 880], 90); // quick chirp to confirm start
+    running = true;
+    if (!segStartMs) {
+      segStartMs = performance.now();
+    } else if (pausedAtMs) {
+      elapsedPausedMs += performance.now() - pausedAtMs;
+      pausedAtMs = 0;
+    }
+    startPauseBtn.textContent = 'Pause';
+    loop();
+  }
+
+  function pauseTimer() {
+    if (!running) return;
+    running = false;
+    pausedAtMs = performance.now();
+    startPauseBtn.textContent = 'Resume';
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  function resetTimer() {
+    running = false;
+    segIdx = 0;
+    segStartMs = 0;
+    elapsedPausedMs = 0;
+    pausedAtMs = 0;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    setUIReady();
+  }
+
+  function currentSegment() { return segments[segIdx]; }
+  function nextSegment() { return segments[segIdx + 1]; }
+
+  function loop() {
+    const now = performance.now();
+    const seg = currentSegment();
+    if (!seg) {
+      segmentLabel.textContent = 'Done 🎉';
+      countdownEl.textContent = '00:00';
+      nextLabel.textContent = 'Next: —';
+      progressBar.style.width = '100%';
+      startPauseBtn.textContent = 'Start';
+      running = false;
+      return;
+    }
+
+    const elapsed = (now - segStartMs - elapsedPausedMs) / 1000.0;
+    const remaining = seg.duration - elapsed;
+    countdownEl.textContent = fmt(remaining);
+    segmentLabel.innerHTML = (seg.type === 'work'
+      ? `<span class="success">WORK</span> — ${seg.label}`
+      : `<span class="warn">REST</span> — ${seg.label}`);
+
+    const p = Math.max(0, Math.min(1, elapsed / seg.duration));
+    progressBar.style.width = `${p * 100}%`;
+
+    if (nextSegment()) {
+      nextLabel.textContent = `Next: ${nextSegment().label}`;
+    } else {
+      nextLabel.textContent = 'Next: —';
+    }
+
+    if (remaining <= 0.02) {
+      // Segment complete → advance
+      beep(seg.type === 'work' ? [392, 523, 659] : [659, 523, 392], 90);
+      if (navigator.vibrate && document.getElementById('vibrateToggle').checked) {
+        navigator.vibrate([200, 60, 200]);
+      }
+      segIdx++;
+      segStartMs = performance.now();
+      elapsedPausedMs = 0;
+      pausedAtMs = 0;
+    }
+
+    if (running) rafId = requestAnimationFrame(loop);
+  }
+
+  // -------- Event wiring
+  startPauseBtn.addEventListener('click', () => {
+    running ? pauseTimer() : startTimer();
+  });
+  resetBtn.addEventListener('click', resetTimer);
+
+  applyBtn.addEventListener('click', () => {
+    const w = Math.max(1, Number(workMinInput.value || 4));
+    const r = Math.max(1, Number(restMinInput.value || 3));
+    const rep = Math.max(1, Number(repeatsInput.value || 4));
+    const after = !!restAfterLastInput.checked;
+    plan = { workMin: w, restMin: r, repeats: rep, restAfterLast: after };
+    segments = buildSegments(plan);
+    resetTimer();
+    renderSegmentsList();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); running ? pauseTimer() : startTimer(); }
+    if (e.key.toLowerCase() === 'r') { e.preventDefault(); resetTimer(); }
+  });
+
+  // Initial render
+  renderSegmentsList();
+  setUIReady();
+})();
+</script>
+</body>
+</html>
